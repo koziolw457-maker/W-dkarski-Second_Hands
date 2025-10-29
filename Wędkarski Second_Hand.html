@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wędkarski Second-Hand</title>
+<style>
+  :root{--primary:#0077b6;--dark:#023e8a;--muted:#f0f8ff}
+  body{font-family:Arial,Helvetica,sans-serif;background:var(--muted);margin:0;color:#04303a}
+  header{background:var(--primary);color:#fff;padding:18px;text-align:center}
+  nav{display:flex;justify-content:center;background:var(--dark);padding:6px 0}
+  nav button{background:transparent;color:#fff;border:none;padding:12px 18px;cursor:pointer;font-size:15px}
+  nav button:hover{background:rgba(255,255,255,0.06)}
+  .container{max-width:1100px;margin:18px auto;padding:0 12px}
+  .controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  #searchBar{flex:1;min-width:200px;padding:10px;border-radius:8px;border:1px solid #cbdbe6}
+  button.btn{background:var(--primary);color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer}
+  button.btn:hover{background:var(--dark)}
+  .shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:16px}
+  .product{background:#fff;border-radius:12px;padding:12px;box-shadow:0 4px 12px rgba(2,6,23,0.06);text-align:center}
+  .product img{width:160px;height:120px;object-fit:cover;border-radius:8px}
+  .product input[type="file"]{margin-top:8px}
+  .product input[type="text"], .product textarea{width:92%;margin-top:8px;padding:8px;border-radius:6px;border:1px solid #d6e7f2}
+  textarea{resize:none}
+  .buyRow{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+  #cartPanel{margin-top:18px;background:#e9fbff;padding:12px;border-radius:10px;border:1px solid #cfeff6}
+  #cartList img{vertical-align:middle;margin-right:8px;border-radius:6px}
+  .cart-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .small{font-size:13px;padding:6px 8px}
+  #paymentInfo{margin-top:10px;font-size:14px;color:#023e8a}
+  footer{text-align:center;color:#234;padding:18px 12px;margin-top:26px}
+  @media (max-width:480px){ .product img{width:120px;height:90px} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Wędkarski Second-Hand — używane wędki i kołowrotki</h1>
+</header>
+
+<nav>
+  <button onclick="openTab('sklep')">Sklep</button>
+  <button onclick="openTab('dodaj')">Dodaj produkt</button>
+  <button onclick="openTab('porady')">Porady</button>
+</nav>
+
+<div class="container">
+
+  <!-- SKLEP -->
+  <div id="sklep" class="tab" style="display:block">
+    <div class="controls">
+      <input id="searchBar" placeholder="Szukaj produktu..." oninput="filterProducts()" />
+    </div>
+
+    <div class="shop" id="shopGrid">
+      <!-- produkty ładowane z Firebase -->
+    </div>
+
+    <div id="cartPanel">
+      <h3>Koszyk</h3>
+      <ul id="cartList"></ul>
+      <div><strong>Razem:</strong> <span id="cartTotal">0</span> PLN</div>
+
+      <div class="cart-actions">
+        <button class="btn" onclick="sendOrderEmail()">Wyślij zamówienie e‑mailem</button>
+        <button class="btn" onclick="downloadOrder()">Pobierz zamówienie (plik .txt)</button>
+        <button class="btn" onclick="clearCart()">Wyczyść koszyk</button>
+      </div>
+
+      <div id="paymentInfo">
+        <p>E-mail do kontaktu: <strong>koziolw457@gmail.com</strong></p>
+        <p>Numer konta do przelewu: <strong>123456789012</strong></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- DODAJ PRODUKT -->
+  <div id="dodaj" class="tab" style="display:none">
+    <h2>Dodawanie produktów — szybki przewodnik</h2>
+    <div class="controls">
+      <input type="file" id="prodImage">
+      <input type="text" id="prodName" placeholder="Nazwa produktu">
+      <input type="text" id="prodPrice" placeholder="Cena (PLN)">
+      <textarea id="prodDesc" rows="3" placeholder="Krótki opis"></textarea>
+      <button class="btn" onclick="addProductFirebase()">Dodaj produkt</button>
+    </div>
+  </div>
+
+  <!-- PORADY -->
+  <div id="porady" class="tab" style="display:none">
+    <h2>Porady wędkarskie</h2>
+    <ul>
+      <li>Opisz dokładnie stan produktów (zdjęcia + opis).</li>
+      <li>Dodaj dane kontaktowe w e‑mailu (adres, numer telefonu).</li>
+      <li>Pamiętaj o przepisach lokalnych przy sprzedaży używanego sprzętu.</li>
+    </ul>
+  </div>
+
+</div>
+
+<footer>
+  <small>Wędkarski Second-Hand — Plik HTML działa z Firebase. Każdy odwiedzający widzi produkty online.</small>
+</footer>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+
+<script>
+// KONFIGURACJA FIREBASE - wpisz swoje dane z projektu Firebase
+const firebaseConfig = {
+  apiKey: "TU_WPISZ_SWÓJ_API_KEY",
+  authDomain: "TU_WPISZ_PROJECT_ID.firebaseapp.com",
+  projectId: "TU_WPISZ_PROJECT_ID",
+  storageBucket: "TU_WPISZ_PROJECT_ID.appspot.com",
+  messagingSenderId: "TU_WPISZ_MESSAGING_ID",
+  appId: "TU_WPISZ_APP_ID"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// ZAKŁADKI
+function openTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.style.display='none');
+  document.getElementById(name).style.display='block';
+}
+
+// KOSZYK
+let cart=[];
+function addToCart(product){ cart.push(product); updateCartDisplay(); }
+function updateCartDisplay(){
+  const list=document.getElementById('cartList'); list.innerHTML=''; let total=0;
+  cart.forEach((p,i)=>{
+    total+=Number(p.price||0);
+    const li=document.createElement('li');
+    li.style.marginBottom='8px';
+    li.innerHTML=`<img src="${p.img}" width="60"> <strong>${escapeHtml(p.name)}</strong> — ${Number(p.price).toFixed(2)} PLN
+      <br><small>${escapeHtml(p.desc)}</small>
+      <div style="margin-top:6px"><button class="small" onclick="removeFromCart(${i})">Usuń</button></div>`;
+    list.appendChild(li);
+  });
+  document.getElementById('cartTotal').innerText=Number(total).toFixed(2);
+}
+function removeFromCart(idx){ cart.splice(idx,1); updateCartDisplay(); }
+function clearCart(){ cart=[]; updateCartDisplay(); }
+
+// DODAWANIE PRODUKTU DO FIREBASE
+function addProductFirebase(){
+  const imgInput=document.getElementById('prodImage').files[0];
+  const name=document.getElementById('prodName').value;
+  const price=document.getElementById('prodPrice').value;
+  const desc=document.getElementById('prodDesc').value;
+  if(!name || !price) { alert("Wpisz nazwę i cenę produktu"); return; }
+
+  const reader=new FileReader();
+  reader.onload=function(e){
+    const data={img:e.target.result,name,price,desc};
+    db.collection("products").add(data).then(()=>{ alert("Produkt dodany!"); loadProducts(); });
+  };
+  if(imgInput) reader.readAsDataURL(imgInput);
+  else db.collection("products").add({img:"https://via.placeholder.com/320x240?text=Brak+zdj",name,price,desc}).then(()=>{ loadProducts(); });
+}
+
+// ŁADOWANIE PRODUKTÓW Z FIREBASE
+function loadProducts(){
+  const shop=document.getElementById('shopGrid');
+  shop.innerHTML='';
+  db.collection("products").get().then(snapshot=>{
+    snapshot.forEach(doc=>{
+      const p=doc.data();
+      const div=document.createElement('div'); div.className='product';
+      div.innerHTML=`<img src="${p.img}" alt="Produkt">
+        <input type="text" placeholder="Nazwa produktu" value="${p.name}">
+        <input type="text" placeholder="Cena (PLN)" value="${p.price}">
+        <textarea rows="3" placeholder="Krótki opis">${p.desc}</textarea>
+        <div class="buyRow"><button class="btn small" onclick='addToCart(${JSON.stringify(p)})'>Dodaj do koszyka</button></div>`;
+      shop.appendChild(div);
+    });
+  });
+}
+
+// WYŚWIETLANIE I WYSZUKIWARKA
+function filterProducts(){
+  const q=document.getElementById('searchBar').value.toLowerCase();
+  document.querySelectorAll('.product').forEach(p=>{
+    const name=(p.querySelector('input[type="text"]').value||'').toLowerCase();
+    const desc=(p.querySelector('textarea').value||'').toLowerCase();
+    p.style.display=(name.includes(q)||desc.includes(q))?'':'none';
+  });
+}
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// ZAMÓWIENIE
+function generateOrderText(){
+  let txt='ZAMÓWIENIE\n\n', total=0;
+  cart.forEach((it,i)=>{ txt+=`${i+1}. ${it.name} — ${Number(it.price).toFixed(2)} PLN\n`;
+    if(it.desc) txt+=`   Opis: ${it.desc}\n`; txt+='\n'; total+=Number(it.price||0); });
+  txt+=`RAZEM: ${total.toFixed(2)} PLN\n\n`;
+  txt+=`Numer konta do przelewu: 123456789012\n`;
+  txt+=`Kontakt sprzedawcy: koziolw457@gmail.com\n`;
+  txt+=`Kontakt kupującego: (wpisz tu e-mail/telefon)\n`;
+  return txt;
+}
+
+function downloadOrder(){ 
+  if(cart.length===0){ alert('Koszyk pusty'); return; }
+  const blob=new Blob([generateOrderText()],{type:'text/plain'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='zamowienie.txt'; a.click(); a.remove();
+}
+
+function sendOrderEmail(){
+  if(cart.length===0){ alert('Koszyk pusty'); return; }
+  const body=encodeURIComponent(generateOrderText());
+  window.location.href=`mailto:koziolw457@gmail.com?subject=Zamówienie ze sklepu Wędkarski Second-Hand&body=${body}`;
+}
+
+// Inicjalizacja
+loadProducts();
+</script>
+
+</body>
+</html>
